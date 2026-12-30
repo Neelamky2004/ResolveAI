@@ -78,6 +78,7 @@ function IncidentQueue({ items, selected, select }) {
       </div>
       <p>Select an incident to inspect the agent workflow.</p>
       <div className="list">
+        {items.length === 0 && <p>No incidents yet. Create an incident to begin.</p>}
         {items.map((i) => (
           <button
             className="item"
@@ -92,9 +93,10 @@ function IncidentQueue({ items, selected, select }) {
               </span>
             </div>
             <strong>{i.title}</strong>
-            <small>
-              {i.service} · {i.result?.priority || "Not triaged"}
-            </small>
+            <small>{i.service}</small>
+            <span className={"priority " + (i.result?.priority || "Unknown")}>
+              {i.result?.priority || "Not triaged"}
+            </span>
           </button>
         ))}
       </div>
@@ -102,7 +104,7 @@ function IncidentQueue({ items, selected, select }) {
   );
 }
 
-function IncidentDetail({ selected, busy, analyze, stages, decision }) {
+function IncidentDetail({ selected, busy, analyze, stages, decision, loading }) {
   return (
     <section className="card detail">
       {selected ? (
@@ -123,6 +125,7 @@ function IncidentDetail({ selected, busy, analyze, stages, decision }) {
               →
             </button>
           </div>
+          <p className="workflow-note">Triage and log review use rules. Guide search uses semantic similarity. Suggested Fix uses the local AI model. Human Review records your decision.</p>
           <div className="log">
             <div>
               <span>ERROR LOG</span>
@@ -162,8 +165,8 @@ function IncidentDetail({ selected, busy, analyze, stages, decision }) {
                     {step ? "✓" : i + 1}
                   </span>
                   <div>
-                    <strong>{name} agent</strong>
-                    <small>{step?.status || "Waiting"}</small>
+                    <strong>{({Triage: "Triage", Diagnostic: "Log Review", Research: "Guide Search", Recommendation: "Suggested Fix", Verification: "Human Review"})[name]}</strong>
+                    <small>{step?.status || "Waiting"} / {name === "Recommendation" ? "Local AI model" : name === "Research" ? "Semantic guide search" : name === "Verification" ? "Human review" : "Rule-based"}</small>
                     <p>{step?.detail || "Awaiting analysis"}</p>
                   </div>
                 </div>
@@ -232,6 +235,7 @@ function App() {
   const [items, setItems] = useState([]),
     [selected, select] = useState(null),
     [busy, working] = useState(false),
+    [loading, setLoading] = useState(true),
     [error, warn] = useState(""),
     [tab, setTab] = useState("Overview"),
     [form, setForm] = useState(false);
@@ -241,7 +245,7 @@ function App() {
     select(rows.find((r) => r.id === (id || selected?.id)) || rows[0]);
   }
   useEffect(() => {
-    refresh().catch((e) => warn(e.message));
+    refresh().catch((e) => warn(e.message)).finally(() => setLoading(false));
   }, []);
   async function run(fn) {
     working(true);
@@ -332,6 +336,7 @@ function App() {
               analyze={analyze}
               stages={stages}
               decision={decision}
+              loading={loading}
             />
           </div>
         )}
