@@ -43,9 +43,23 @@ The project was tested on Windows with Python 3.13 and PostgreSQL 18. The pinned
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
 
-3. Create `%LOCALAPPDATA%\ResolveAIDB` and restrict its Windows permissions to your user and SYSTEM. For a fresh database, review and run `.\.venv\Scripts\python.exe setup_db.py`. Enter the PostgreSQL administrator password only in the masked dialog. The script creates a separate database, non-admin role and password file. It expects PostgreSQL to listen on `127.0.0.1,::1`. If the role, database or password file exists, resolve that conflict before retrying.
+3. Prepare a private folder for the PostgreSQL password file. Run these commands in PowerShell. The first command is for a new folder and stops if it already exists.
+
+   ```powershell
+   $privateFolder = Join-Path $env:LOCALAPPDATA "ResolveAIDB"
+   New-Item -ItemType Directory -Path $privateFolder -ErrorAction Stop
+   $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+   icacls $privateFolder /inheritance:r /grant:r "*${userSid}:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F"
+   icacls $privateFolder
+   ```
+
+   Check the output before continuing. Only your Windows user and SYSTEM should have access. The password file is plaintext, so do not share or commit it.
+
+
+   Configure PostgreSQL for localhost. Then run `.\.venv\Scripts\python.exe setup_db.py` for a fresh database. Enter the administrator password only in the masked dialog. The script requires `listen_addresses` to be exactly `127.0.0.1,::1` and rejects host authentication rules other than SCRAM-SHA-256 or MD5. It creates the application role, database and password file. If the role, database or passfile already exists, stop and resolve the conflict before retrying. If setup fails partway, inspect what was created before trying again.
+
 4. Run `npm ci` and `npm run build`.
-5. Place the existing MiniLM and Qwen files in `%USERPROFILE%\Development\AuditLens-AI\models`. ResolveAI reads those files directly, so they are not duplicated. For a fresh machine, follow the model setup in the AuditLens AI project. Review the [MiniLM model card](https://huggingface.co/Xenova/all-MiniLM-L6-v2) and [Qwen model repository](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) for attribution and license details.
+5. Place the existing MiniLM and Qwen files in `%USERPROFILE%\Development\AuditLens-AI\models`. ResolveAI reads those files directly, so they are not duplicated. For a fresh machine, follow the [AuditLens AI model setup](https://github.com/Neelamky2004/AuditLens-AI#run-it-locally). Review the [MiniLM model card](https://huggingface.co/Xenova/all-MiniLM-L6-v2) and [Qwen model repository](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) for attribution and license details.
 6. Start the app.
 
    ```powershell
